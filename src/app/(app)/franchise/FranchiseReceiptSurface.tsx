@@ -52,6 +52,9 @@ import {
   type TransferApprovalStatus,
 } from "./transferState";
 
+// 상세(FranchiseDetailDrawer)·등록 폼과 같은 인터넷 업체 목록
+const INTERNET_PROVIDERS = ["3S", "백메가", "엑티브"];
+
 const VAN_TONE = {
   all: {
     activeBox: "border-slate-900 bg-white",
@@ -1234,11 +1237,28 @@ export default function FranchiseReceiptSurface(props: Props) {
                           ]}
                         />
                       </td>
-                      <td
-                        className={`px-2.5 py-2.5 font-semibold whitespace-nowrap ${props.linkedInternets[row.id] ? "text-green-500" : "text-muted-foreground"}`}
-                      >
-                        {props.linkedInternets[row.id]?.category || row.internet || "-"}
-                      </td>
+                      {/* 인터넷 — 인터넷관리와 연결된 건은 그쪽 구분을 보여 주고, 아니면 여기서 바로 고른다(상세의 "인터넷"과 같은 값) */}
+                      {props.linkedInternets[row.id] ? (
+                        <td className="px-2.5 py-2.5 font-semibold whitespace-nowrap text-green-500">
+                          {props.linkedInternets[row.id]?.category || row.internet || "-"}
+                        </td>
+                      ) : (
+                        <td className="px-2.5 py-2.5 whitespace-nowrap">
+                          <AppSelect
+                            aria-label="인터넷"
+                            value={row.internet ?? ""}
+                            onValueChange={(value) => props.onSaveField(row, "internet", value)}
+                            className="text-foreground h-auto border-none bg-transparent py-0 pr-6 pl-0 text-[12.5px]"
+                            options={[
+                              { value: "", label: "미설정" },
+                              ...INTERNET_PROVIDERS.map((provider) => ({
+                                value: provider,
+                                label: provider,
+                              })),
+                            ]}
+                          />
+                        </td>
+                      )}
                       <td className="px-2.5 py-2.5 whitespace-nowrap">
                         <AppSelect
                           aria-label="상태"
