@@ -1505,6 +1505,25 @@ export default function FranchiseClient({
         }
         const av = getColumnSortValue(a, columnSort.key, localLinkedInternets);
         const bv = getColumnSortValue(b, columnSort.key, localLinkedInternets);
+        // 인터넷: 3S → 백메가 → 엑티브 순으로 묶고(다시 누르면 반대), 같은 업체 안에서는 최신 접수순.
+        // 인터넷이 없는 건은 항상 맨 뒤. 가나다 정렬로는 업체 순서가 뒤섞이고 같은 업체 안의 날짜도 흩어졌다.
+        if (columnSort.key === "internet") {
+          const rank = (value: string | null | undefined) => {
+            if (!value) return Number.POSITIVE_INFINITY;
+            const index = INTERNET_PROVIDERS.indexOf(value);
+            return index === -1 ? INTERNET_PROVIDERS.length : index;
+          };
+          const ar = rank(av);
+          const br = rank(bv);
+          if (ar !== br) {
+            if (!Number.isFinite(ar)) return 1;
+            if (!Number.isFinite(br)) return -1;
+            return columnSort.dir === "desc" ? ar - br : br - ar;
+          }
+          const dateCmp = (b.reception_date ?? "").localeCompare(a.reception_date ?? "");
+          if (dateCmp !== 0) return dateCmp;
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        }
         const aEmpty = !av;
         const bEmpty = !bv;
         if (aEmpty && bEmpty) return 0;

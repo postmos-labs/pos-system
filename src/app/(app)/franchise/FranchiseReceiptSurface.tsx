@@ -55,6 +55,13 @@ import {
 // 상세(FranchiseDetailDrawer)·등록 폼과 같은 인터넷 업체 목록
 const INTERNET_PROVIDERS = ["3S", "백메가", "엑티브"];
 
+// 인터넷 접수 건이 목록에서 한눈에 보이도록 업체별 색을 입힌다(CS 요청)
+const INTERNET_PROVIDER_TONE: Record<string, string> = {
+  "3S": "bg-sky-100 text-sky-700",
+  백메가: "bg-violet-100 text-violet-700",
+  엑티브: "bg-amber-100 text-amber-800",
+};
+
 const VAN_TONE = {
   all: {
     activeBox: "border-slate-900 bg-white",
@@ -1248,7 +1255,11 @@ export default function FranchiseReceiptSurface(props: Props) {
                             aria-label="인터넷"
                             value={row.internet ?? ""}
                             onValueChange={(value) => props.onSaveField(row, "internet", value)}
-                            className="text-foreground h-auto border-none bg-transparent py-0 pr-6 pl-0 text-[12.5px]"
+                            className={`h-auto border-none py-0 pr-6 text-[12.5px] ${
+                              row.internet
+                                ? `rounded-md pl-2 font-semibold ${INTERNET_PROVIDER_TONE[row.internet] ?? "bg-slate-100 text-slate-700"}`
+                                : "text-muted-foreground bg-transparent pl-0"
+                            }`}
                             options={[
                               { value: "", label: "미설정" },
                               ...INTERNET_PROVIDERS.map((provider) => ({
