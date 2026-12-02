@@ -38,6 +38,7 @@ import type { Installation, CompletionApproval } from "./InstallsClient";
 import FranchiseLinkSection from "./FranchiseLinkSection";
 import FranchiseUnlinkButton from "./FranchiseUnlinkButton";
 import InstallMethodSection from "./InstallMethodSection";
+import ExternalInstallSection from "./ExternalInstallSection";
 import { flowDeliveryType, isShippingFlow } from "@/lib/installMethod";
 import { installBadge, effectiveOpenDate, franchiseOpenDate } from "@/lib/openSchedule";
 
@@ -516,6 +517,12 @@ export default function InstallDetailDrawer({
                 onPatched={onInstallPatched}
               />
             )}
+
+            <ExternalInstallSection
+              installation={installation}
+              canEdit={canEdit}
+              onPatched={onInstallPatched}
+            />
 
             <div>
               <div className="text-foreground mb-2.5 text-[13px] font-bold">일정·담당</div>

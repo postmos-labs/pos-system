@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Plus, Trash2, Search, Phone } from "lucide-react";
 import { formatPhone } from "@/lib/format";
+import { kstToday } from "@/lib/date";
 import { useToast } from "@/components/ui/Toast";
 import FormModal from "@/components/ui/FormModal";
 import { AppSelect } from "@/components/ui/AppSelect";
@@ -21,6 +23,16 @@ interface ExternalTech {
   created_at: string;
 }
 
+export interface TechInstall {
+  id: string;
+  customer_name: string | null;
+  external_tech_id: string | null;
+  external_tech_name: string | null;
+  external_install_date: string | null;
+  external_fee: number | null;
+  external_work_note: string | null;
+}
+
 const EMPTY_FORM = {
   name: "",
   phone: "",
@@ -33,9 +45,13 @@ const EMPTY_FORM = {
 export default function ExternalTechsClient({
   initialTechs,
   currentUserRole,
+  installs,
+  historyReady,
 }: {
   initialTechs: ExternalTech[];
   currentUserRole: string;
+  installs: TechInstall[];
+  historyReady: boolean;
 }) {
   // 기술지원팀이 직접 외부기사를 등록·관리한다. RLS(supabase/161)와 같은 기준.
   const canEdit = ["admin", "master", "cs", "tech"].includes(currentUserRole);
@@ -50,6 +66,9 @@ export default function ExternalTechsClient({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editNotes, setEditNotes] = useState("");
   const [areaFilter, setAreaFilter] = useState("");
+  // 설치 이력·거래명세서 기간 — "" 이면 전체
+  const [month, setMonth] = useState(kstToday().slice(0, 7));
+  const [historyOpenId, setHistoryOpenId] = useState<string | null>(null);
 
   const supabase = createClient();
 
@@ -148,6 +167,41 @@ export default function ExternalTechsClient({
         ? prev.specialty.filter((x) => x !== s)
         : [...prev.specialty, s],
     }));
+  }
+
+  const monthOptions = [
+    ...new Set([
+      kstToday().slice(0, 7),
+      ...installs.map((i) => (i.external_install_date ?? "").slice(0, 7)).filter(Boolean),
+    ]),
+  ]
+    .sort()
+    .reverse();
+
+  function installsOf(techId: string) {
+    return installs.filter(
+      (i) =>
+        i.external_tech_id === techId &&
+        (!month || (i.external_install_date ?? "").startsWith(month)),
+    );
+  }
+
+  function openStatement(techId: string) {
+    let from: string;
+    let to: string;
+    if (month) {
+      const [y, m] = month.split("-").map(Number);
+      from = `${month}-01`;
+      to = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+    } else {
+      const dates = installs
+        .filter((i) => i.external_tech_id === techId && i.external_install_date)
+        .map((i) => i.external_install_date as string)
+        .sort();
+      from = dates[0] ?? kstToday();
+      to = dates[dates.length - 1] ?? kstToday();
+    }
+    window.open(`/statement/external-tech/${techId}?from=${from}&to=${to}`, "_blank");
   }
 
   const areas = [...new Set(techs.map((t) => t.area).filter(Boolean))];
@@ -303,6 +357,15 @@ export default function ExternalTechsClient({
           />
           활성 기사만
         </label>
+        <AppSelect
+          value={month}
+          onValueChange={setMonth}
+          aria-label="설치 이력 기간"
+          options={[
+            { value: "", label: "기간 전체" },
+            ...monthOptions.map((m) => ({ value: m, label: m })),
+          ]}
+        />
         <span className="ml-auto text-sm text-slate-500">{filtered.length}명</span>
       </div>
 
@@ -397,6 +460,86 @@ export default function ExternalTechsClient({
                 {tech.notes || (canEdit ? "+ 비고 입력" : "-")}
               </p>
             )}
+            {(() => {
+              if (!historyReady) {
+                return (
+                  <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-400">
+                    supabase/164 마이그레이션 후 설치 이력이 보입니다.
+                  </p>
+                );
+              }
+              const rows = installsOf(tech.id);
+              const total = rows.reduce((sum, r) => sum + (r.external_fee ?? 0), 0);
+              const open = historyOpenId === tech.id;
+              return (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setHistoryOpenId(open ? null : tech.id)}
+                      className="text-xs font-medium text-blue-600 hover:underline"
+                    >
+                      설치 이력 {rows.length}건 · 합계 {total.toLocaleString()}원
+                    </button>
+                    <button
+                      onClick={() => openStatement(tech.id)}
+                      className="ml-auto text-xs text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-300 px-2 py-1 rounded-lg transition-colors"
+                    >
+                      거래명세서
+                    </button>
+                  </div>
+                  {open && (
+                    <table className="mt-2 w-full text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-left text-slate-400">
+                          <th className="py-1 pr-2 font-medium">설치일</th>
+                          <th className="py-1 pr-2 font-medium">가맹점</th>
+                          <th className="py-1 pr-2 font-medium">설치내용</th>
+                          <th className="py-1 text-right font-medium">금액</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r) => (
+                          <tr key={r.id} className="border-b border-slate-50 text-slate-600">
+                            <td className="py-1 pr-2 whitespace-nowrap">
+                              {r.external_install_date ?? "-"}
+                            </td>
+                            <td className="py-1 pr-2">
+                              <Link
+                                href={`/installs?id=${r.id}`}
+                                className="text-blue-600 hover:underline"
+                              >
+                                {r.customer_name || "-"}
+                              </Link>
+                            </td>
+                            <td className="py-1 pr-2">{r.external_work_note || "-"}</td>
+                            <td className="py-1 text-right whitespace-nowrap">
+                              {r.external_fee != null ? r.external_fee.toLocaleString() : "-"}
+                            </td>
+                          </tr>
+                        ))}
+                        {rows.length === 0 && (
+                          <tr>
+                            <td colSpan={4} className="py-2 text-center text-slate-400">
+                              해당 기간의 설치 이력이 없습니다.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                      <tfoot>
+                        <tr className="font-semibold text-slate-700">
+                          <td colSpan={3} className="py-1 pr-2 text-right">
+                            합계
+                          </td>
+                          <td className="py-1 text-right whitespace-nowrap">
+                            {total.toLocaleString()}원
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         ))}
         {filtered.length === 0 && (

@@ -2335,3 +2335,97 @@ export async function unlinkInstallationFromFranchise(installationId: string) {
   revalidatePath("/calendar");
   return { error: null, customerName, notes };
 }
+
+// 외부기사 설치 건에 어느 기사가·언제·얼마에·무엇을 설치했는지 수기로 남긴다 (supabase/164).
+export async function saveExternalInstall(input: {
+  installationId: string;
+  externalTechId: string;
+  installDate: string;
+  fee: number | null;
+  workNote: string;
+}): Promise<{
+  error: string | null;
+  patch?: {
+    external_tech_id: string;
+    external_tech_name: string;
+    external_install_date: string;
+    external_fee: number | null;
+    external_work_note: string;
+  };
+}> {
+  const editor = await getInstallationEditor();
+  if ("error" in editor) return { error: editor.error ?? "권한이 없습니다." };
+
+  const admin = createAdminClient();
+  const { data: row, error: lookupError } = await admin
+    .from("installations")
+    .select("*")
+    .eq("id", input.installationId)
+    .single();
+  if (lookupError || !row) return { error: lookupError?.message ?? "설치건을 찾을 수 없습니다." };
+  if (installMethodOf(row) !== "external") {
+    return { error: "외부기사 설치 건에만 입력할 수 있습니다." };
+  }
+
+  if (!input.externalTechId) return { error: "외부기사를 선택해 주세요." };
+  const { data: tech, error: techError } = await admin
+    .from("external_techs")
+    .select("id,name")
+    .eq("id", input.externalTechId)
+    .maybeSingle();
+  if (techError) return { error: techError.message };
+  if (!tech) return { error: "외부기사를 찾을 수 없습니다." };
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.installDate ?? "")) {
+    return { error: "설치일을 YYYY-MM-DD 형식으로 입력해 주세요." };
+  }
+  let fee: number | null = null;
+  if (input.fee !== null && input.fee !== undefined) {
+    if (typeof input.fee !== "number" || !Number.isFinite(input.fee) || input.fee < 0) {
+      return { error: "금액은 0 이상의 숫자로 입력해 주세요." };
+    }
+    fee = Math.floor(input.fee);
+  }
+  const workNote = (input.workNote ?? "").trim();
+  if (workNote.length > 1000) return { error: "설치내용은 1000자 이내로 입력해 주세요." };
+
+  const patch = {
+    external_tech_id: tech.id as string,
+    external_tech_name: tech.name as string,
+    external_install_date: input.installDate,
+    external_fee: fee,
+    external_work_note: workNote,
+  };
+  const { error: updateError } = await admin
+    .from("installations")
+    .update(patch)
+    .eq("id", input.installationId);
+  if (updateError) {
+    if (
+      updateError.code === "42703" ||
+      updateError.code === "PGRST204" ||
+      /external_/i.test(updateError.message ?? "")
+    ) {
+      return { error: "supabase/164 마이그레이션을 실행해 주세요." };
+    }
+    return { error: updateError.message };
+  }
+
+  const { error: logError } = await admin.from("installation_activity_logs").insert({
+    installation_id: input.installationId,
+    user_id: editor.user.id,
+    action: "status_changed",
+    from_status: null,
+    to_status: null,
+    details: {
+      source: "external_install",
+      reason: `외부기사 설치 정보: ${patch.external_tech_name} · ${patch.external_install_date} · ${fee?.toLocaleString() ?? "-"}원`,
+    },
+  });
+  if (logError) console.error("외부기사 설치 정보 로그 저장 실패", logError);
+
+  revalidatePath("/installs");
+  revalidatePath("/installs/delivery");
+  revalidatePath("/external-techs");
+  return { error: null, patch };
+}

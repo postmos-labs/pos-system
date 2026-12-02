@@ -174,6 +174,11 @@ export interface Installation {
   franchise_application_id?: string;
   /** 설치 방식 — 방문설치 / 자가설치 / 외부기사 (supabase/160). 비어 있으면 delivery_type으로 판단 */
   install_method?: string | null;
+  external_tech_id?: string | null;
+  external_tech_name?: string | null;
+  external_install_date?: string | null;
+  external_fee?: number | null;
+  external_work_note?: string | null;
   /** 발송완료 표시 시각 (supabase/163). 상태는 그대로 두고 방식 옆에 표시만 붙인다 */
   shipment_completed_at?: string | null;
   /** 설치건 고유 번호 — 목록 No 칸. 필터·정렬과 무관하게 바뀌지 않는다 (supabase/159) */
@@ -3730,6 +3735,11 @@ export default function InstallsClient({
                               />
                             );
                           })()}
+                          {installMethodOf(inst) === "external" && inst.external_tech_name && (
+                            <span className="ml-1.5 text-xs text-slate-400">
+                              · {inst.external_tech_name}
+                            </span>
+                          )}
                           {!deliveryOnly && isShippingFlow(inst) && inst.shipment_completed_at && (
                             <span className="ml-1.5 shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
                               발송완료
