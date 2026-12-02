@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import InstallsClient from "../InstallsClient";
 import type { Profile } from "@/types";
 import { fetchInstallMethodCounts } from "../methodCounts";
+import { fetchDeliverySentAt } from "../deliverySentAt";
 
 export default async function InstallsDeliveryPage() {
   const supabase = await createClient();
@@ -36,6 +37,11 @@ export default async function InstallsDeliveryPage() {
       fetchInstallMethodCounts(supabase),
     ]);
 
+  const deliverySentAt = await fetchDeliverySentAt(
+    supabase,
+    (installs ?? []).filter((row) => row.status === "delivery_sent").map((row) => row.id),
+  );
+
   const pendingApprovals = (completionApprovals ?? []).filter((approval) =>
     ["requested", "responsible_approved"].includes(approval.status),
   );
@@ -47,6 +53,7 @@ export default async function InstallsDeliveryPage() {
       initialInstalls={(installs as any) ?? []}
       deliveryOnly
       methodCounts={methodCounts}
+      initialDeliverySentAt={deliverySentAt}
       initialCompletionApprovals={Object.fromEntries(
         pendingApprovals.map((approval) => [approval.installation_id, approval]),
       )}

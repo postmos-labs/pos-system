@@ -70,6 +70,7 @@ import InstallDetailDrawer, { type InstallFranchiseDetail } from "./InstallDetai
 import type { DeliveryChecklist } from "./deliveryChecklist";
 import DeliveryChecklistModal from "./DeliveryChecklistModal";
 import ShipmentModal from "./ShipmentModal";
+import { fetchDeliverySentAt } from "./deliverySentAt";
 import {
   INSTALL_METHODS,
   INSTALL_METHOD_BADGE,
@@ -93,7 +94,7 @@ import {
   DELIVERY_TYPE_SOLID_COLORS,
   deliveryTypeOf,
 } from "./installStatus";
-import { kstToday, kstDate } from "@/lib/date";
+import { kstToday, kstDate, formatKst } from "@/lib/date";
 
 // merchants/loadMerchant360.ts의 fetchEquipmentRows와 같은 컬럼 세트. 114번 마이그레이션 미적용
 // 환경(카테고리/수량 등 컬럼 없음)에서도 가맹접수 원본 정보 드로어가 깨지지 않도록 기본 컬럼으로
@@ -216,6 +217,8 @@ interface Props {
     nice: number | null;
   };
   methodCounts?: Record<InstallMethod, number>;
+  /** 택배발송 탭: 설치건별 택배발송 처리 시각 (deliverySentAt.ts) */
+  initialDeliverySentAt?: Record<string, string>;
 }
 
 export type CompletionApproval = {
@@ -236,6 +239,17 @@ export type CompletionApproval = {
   approved_by_name: string | null;
   approval_notes: ApprovalNote[];
 };
+
+// 발송완료 배지용 짧은 시각 — "12. 02. 14:30" (한국 시간)
+function formatSentAt(value: string) {
+  return formatKst(value, {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
 
 const PAGE_SIZE = 50;
 const FETCH_LIMIT = 300;
@@ -272,7 +286,7 @@ const MAIN_COLUMNS = [
 const DEFAULT_WIDTHS: Record<string, number> = {
   name: 140,
   channel: 160,
-  delivery_type: 190,
+  delivery_type: 240,
   scheduled_date: 126,
   open_date: 116,
   phone: 120,
@@ -621,6 +635,7 @@ export default function InstallsClient({
   van = "",
   vanCounts = { all: null, toss: null, kicc: null, nice: null },
   methodCounts,
+  initialDeliverySentAt = {},
 }: Props) {
   const canEdit = ["tech", "cs", "admin", "master"].includes(profile.role);
   // 일정변경은 서버(requestInstallationStatusApproval)가 tech/admin/master만 받는다. cs는 버튼을 숨긴다.
@@ -661,6 +676,8 @@ export default function InstallsClient({
     notes: string;
   } | null>(null);
   const [shipmentInst, setShipmentInst] = useState<Installation | null>(null);
+  const [deliverySentAt, setDeliverySentAt] =
+    useState<Record<string, string>>(initialDeliverySentAt);
   const [methodFilter, setMethodFilter] = useState<InstallMethod | null>(() => {
     const value = searchParams.get("method");
     return isInstallMethod(value) ? value : null;
@@ -890,6 +907,12 @@ export default function InstallsClient({
       .order("created_at", { ascending: false })
       .limit(FETCH_LIMIT);
     setInstalls((data as any) ?? []);
+    if (deliveryOnly) {
+      const sentIds = ((data ?? []) as unknown as { id: string; status: string }[])
+        .filter((row) => row.status === "delivery_sent")
+        .map((row) => row.id);
+      fetchDeliverySentAt(supabase, sentIds).then(setDeliverySentAt);
+    }
     setHitFetchLimit((data?.length ?? 0) >= FETCH_LIMIT);
     // 승인요청 상태도 함께 다시 읽는다. 목록만 갱신하면 다른 사람이 승인·반려한 뒤에도
     // 이 탭은 "승인 대기"로 알고 있어 강제완료 버튼과 상태 변경이 계속 잠긴다.
@@ -3254,8 +3277,11 @@ export default function InstallsClient({
                           ) : null;
                         })()}
                         {!deliveryOnly && isShippingFlow(inst) && inst.shipment_completed_at && (
-                          <span className="text-[10px] font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-md shrink-0">
-                            발송완료
+                          <span
+                            title={`발송완료: ${formatKst(inst.shipment_completed_at)}`}
+                            className="text-[10px] font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-md shrink-0"
+                          >
+                            발송완료 {formatSentAt(inst.shipment_completed_at)}
                           </span>
                         )}
                         {(() => {
@@ -3692,9 +3718,13 @@ export default function InstallsClient({
                             if (deliveryOnly) {
                               // 택배발송 탭은 상태가 "택배발송"이면 그 아래에 발송완료 표시를 붙인다.
                               if (inst.status !== "delivery_sent") return null;
+                              const sentAt = deliverySentAt[inst.id];
                               return (
-                                <span className="ml-1.5 text-xs font-medium rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-700">
-                                  발송완료
+                                <span
+                                  title={sentAt ? `택배발송 처리: ${formatKst(sentAt)}` : undefined}
+                                  className="ml-1.5 text-xs font-medium rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-700"
+                                >
+                                  발송완료{sentAt ? ` ${formatSentAt(sentAt)}` : ""}
                                 </span>
                               );
                             }
@@ -3741,8 +3771,11 @@ export default function InstallsClient({
                             </span>
                           )}
                           {!deliveryOnly && isShippingFlow(inst) && inst.shipment_completed_at && (
-                            <span className="ml-1.5 shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                              발송완료
+                            <span
+                              title={`발송완료: ${formatKst(inst.shipment_completed_at)}`}
+                              className="ml-1.5 shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700"
+                            >
+                              발송완료 {formatSentAt(inst.shipment_completed_at)}
                             </span>
                           )}
                         </div>
