@@ -1247,27 +1247,84 @@ export default function FranchiseReceiptSurface(props: Props) {
                       {/* 인터넷 — 인터넷관리와 연결된 건은 그쪽 구분을 보여 주고, 아니면 여기서 바로 고른다(상세의 "인터넷"과 같은 값) */}
                       {props.linkedInternets[row.id] ? (
                         <td className="px-2.5 py-2.5 font-semibold whitespace-nowrap text-green-500">
-                          {props.linkedInternets[row.id]?.category || row.internet || "-"}
+                          <span className="inline-flex items-center">
+                            {props.linkedInternets[row.id]?.category || row.internet || "-"}
+                            {(props.linkedInternets[row.id]?.category || row.internet) &&
+                              "internet_applied" in row && (
+                                <button
+                                  type="button"
+                                  title={
+                                    row.internet_applied === "O"
+                                      ? "인터넷 접수함 (누르면 X)"
+                                      : "인터넷 접수 안 함 (누르면 O)"
+                                  }
+                                  aria-label={
+                                    row.internet_applied === "O"
+                                      ? "인터넷 접수함, 누르면 X로 변경"
+                                      : "인터넷 접수 안 함, 누르면 O로 변경"
+                                  }
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    props.onSaveField(
+                                      row,
+                                      "internet_applied",
+                                      row.internet_applied === "O" ? "X" : "O",
+                                    );
+                                  }}
+                                  className={`ml-1 inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-bold ${row.internet_applied === "O" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"}`}
+                                >
+                                  {row.internet_applied === "O" ? "O" : "X"}
+                                </button>
+                              )}
+                          </span>
                         </td>
                       ) : (
                         <td className="px-2.5 py-2.5 whitespace-nowrap">
-                          <AppSelect
-                            aria-label="인터넷"
-                            value={row.internet ?? ""}
-                            onValueChange={(value) => props.onSaveField(row, "internet", value)}
-                            className={`h-auto border-none py-0 pr-6 text-[12.5px] ${
-                              row.internet
-                                ? `rounded-md pl-2 font-semibold ${INTERNET_PROVIDER_TONE[row.internet] ?? "bg-slate-100 text-slate-700"}`
-                                : "text-muted-foreground bg-transparent pl-0"
-                            }`}
-                            options={[
-                              { value: "", label: "미설정" },
-                              ...INTERNET_PROVIDERS.map((provider) => ({
-                                value: provider,
-                                label: provider,
-                              })),
-                            ]}
-                          />
+                          <div className="inline-flex items-center">
+                            <AppSelect
+                              aria-label="인터넷"
+                              value={row.internet ?? ""}
+                              onValueChange={(value) => props.onSaveField(row, "internet", value)}
+                              className={`h-auto border-none py-0 pr-6 text-[12.5px] ${
+                                row.internet
+                                  ? `rounded-md pl-2 font-semibold ${INTERNET_PROVIDER_TONE[row.internet] ?? "bg-slate-100 text-slate-700"}`
+                                  : "text-muted-foreground bg-transparent pl-0"
+                              }`}
+                              options={[
+                                { value: "", label: "미설정" },
+                                ...INTERNET_PROVIDERS.map((provider) => ({
+                                  value: provider,
+                                  label: provider,
+                                })),
+                              ]}
+                            />
+                            {row.internet && "internet_applied" in row && (
+                              <button
+                                type="button"
+                                title={
+                                  row.internet_applied === "O"
+                                    ? "인터넷 접수함 (누르면 X)"
+                                    : "인터넷 접수 안 함 (누르면 O)"
+                                }
+                                aria-label={
+                                  row.internet_applied === "O"
+                                    ? "인터넷 접수함, 누르면 X로 변경"
+                                    : "인터넷 접수 안 함, 누르면 O로 변경"
+                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  props.onSaveField(
+                                    row,
+                                    "internet_applied",
+                                    row.internet_applied === "O" ? "X" : "O",
+                                  );
+                                }}
+                                className={`ml-1 inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-bold ${row.internet_applied === "O" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"}`}
+                              >
+                                {row.internet_applied === "O" ? "O" : "X"}
+                              </button>
+                            )}
+                          </div>
                         </td>
                       )}
                       <td className="px-2.5 py-2.5 whitespace-nowrap">

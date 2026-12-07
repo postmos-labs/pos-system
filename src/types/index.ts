@@ -207,6 +207,8 @@ export interface FranchiseApplication {
   install_date?: string;
   van_company?: string;
   internet?: string;
+  /** 인터넷 접수 여부 'O' | 'X' (supabase/166). NULL은 X로 본다. 마이그레이션 전에는 키 자체가 없다 */
+  internet_applied?: string | null;
   program?: string;
   sales_id?: string;
   cs_id?: string;

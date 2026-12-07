@@ -117,6 +117,9 @@ const RECEPTION_CHANNELS = [
 ];
 const EQUIPMENT_CATALOG = [
   "토스프론트",
+  "토스단말기",
+  "토스터미널",
+  "카드단말기",
   "포스기",
   "인터넷",
   "키오스크",

@@ -12,6 +12,7 @@ export const LEAD_INTERNET_PROVIDERS = ["3S", "백메가", "엑티브"] as const
 export const LEAD_EQUIPMENT_CATALOG = [
   "토스프론트",
   "토스단말기",
+  "토스터미널",
   "카드단말기",
   "포스기",
   "인터넷",

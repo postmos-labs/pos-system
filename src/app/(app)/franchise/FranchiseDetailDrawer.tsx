@@ -29,6 +29,7 @@ import FranchiseSurveyPanel from "./FranchiseSurveyPanel";
 const EQUIPMENT_CATALOG = [
   "토스프론트",
   "토스단말기",
+  "토스터미널",
   "카드단말기",
   "포스기",
   "인터넷",
@@ -665,18 +666,40 @@ export default function FranchiseDetailDrawer({
               </div>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                 <Field label="인터넷">
-                  <AppSelect
-                    value={row.internet ?? ""}
-                    onValueChange={(value) => onSave("internet", value)}
-                    aria-label="인터넷"
-                    options={[
-                      { value: "", label: "미설정" },
-                      ...INTERNET_PROVIDERS.map((provider) => ({
-                        value: provider,
-                        label: provider,
-                      })),
-                    ]}
-                  />
+                  <div className="flex items-center gap-2">
+                    <AppSelect
+                      value={row.internet ?? ""}
+                      onValueChange={(value) => onSave("internet", value)}
+                      aria-label="인터넷"
+                      options={[
+                        { value: "", label: "미설정" },
+                        ...INTERNET_PROVIDERS.map((provider) => ({
+                          value: provider,
+                          label: provider,
+                        })),
+                      ]}
+                    />
+                    {row.internet && "internet_applied" in row && (
+                      <div className="flex shrink-0 overflow-hidden rounded-md border border-slate-200 text-xs font-semibold">
+                        <button
+                          type="button"
+                          aria-label="인터넷 접수 O"
+                          onClick={() => onSave("internet_applied", "O")}
+                          className={`px-2.5 py-1.5 ${row.internet_applied === "O" ? "bg-emerald-100 text-emerald-700" : "bg-white text-slate-400"}`}
+                        >
+                          접수 O
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="인터넷 접수 X"
+                          onClick={() => onSave("internet_applied", "X")}
+                          className={`px-2.5 py-1.5 ${row.internet_applied === "O" ? "bg-white text-slate-400" : "bg-slate-100 text-slate-700"}`}
+                        >
+                          접수 X
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </Field>
                 <Field label="사용 프로그램">
                   <AppSelect
