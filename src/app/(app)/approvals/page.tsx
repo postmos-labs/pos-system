@@ -3,7 +3,10 @@ import { getSessionUser, getSessionProfile } from "@/lib/auth/session";
 import { canApproveFirstBy, canApproveFinalBy } from "@/lib/auth/installApproval";
 import { canFinalApproveTransferBy } from "@/lib/auth/transferApproval";
 import { redirect } from "next/navigation";
-import { AlertTriangle, ClipboardCheck } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, Plane } from "lucide-react";
+import Link from "next/link";
+import { canDecideLeave } from "../leave/leaveRequest";
+import LeaveApprovalList, { type LeaveApprovalItem } from "./LeaveApprovalList";
 import TransferApprovalList from "./TransferApprovalList";
 import CompletionApprovalList from "./CompletionApprovalList";
 import RejectedTransferItem from "./RejectedTransferItem";
@@ -150,12 +153,34 @@ export default async function ApprovalsPage() {
     .order("updated_at", { ascending: false })
     .limit(APPROVAL_LIST_LIMIT);
 
-  const [completionApprovalsResult, transferApprovalsResult, rejectedTransfersResult] =
-    await Promise.all([
-      completionApprovalQuery ?? Promise.resolve({ data: [] as CompletionApproval[] }),
-      transferApprovalQuery ?? Promise.resolve({ data: [] as TransferApproval[] }),
-      rejectedTransferQuery,
-    ]);
+  const isLeaveApprover = canDecideLeave(p.role);
+  const leaveApprovalQuery = isLeaveApprover
+    ? supabase
+        .from("leave_requests")
+        .select(
+          "id, requester_name, requester_team, leave_type, start_date, end_date, days, reason, created_at",
+        )
+        .eq("status", "요청")
+        .order("start_date", { ascending: true })
+        .limit(APPROVAL_LIST_LIMIT)
+    : null;
+
+  const [
+    completionApprovalsResult,
+    transferApprovalsResult,
+    rejectedTransfersResult,
+    leaveApprovalsResult,
+  ] = await Promise.all([
+    completionApprovalQuery ?? Promise.resolve({ data: [] as CompletionApproval[] }),
+    transferApprovalQuery ?? Promise.resolve({ data: [] as TransferApproval[] }),
+    rejectedTransferQuery,
+    leaveApprovalQuery ?? Promise.resolve({ data: [], error: null }),
+  ]);
+
+  // leave_requests(165번 마이그레이션)가 아직 없으면 오류가 나므로 빈 목록으로 본다.
+  const leaveApprovals = (
+    leaveApprovalsResult.error ? [] : (leaveApprovalsResult.data ?? [])
+  ) as LeaveApprovalItem[];
 
   const completionApprovals = (completionApprovalsResult.data ?? []) as CompletionApproval[];
   const transferApprovals = (transferApprovalsResult.data ?? []) as TransferApproval[];
@@ -261,6 +286,32 @@ export default async function ApprovalsPage() {
             </>
           ) : (
             <div className="px-6 py-4 text-sm text-slate-500">승인 대기 중인 요청이 없습니다.</div>
+          )}
+        </section>
+      )}
+
+      {isLeaveApprover && (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
+            <div className="flex items-center gap-2">
+              <Plane size={18} className="text-emerald-600" />
+              <div>
+                <h2 className="font-bold text-slate-900">연차 신청</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  마스터 승인이 필요한 연차·반차 신청입니다.
+                </p>
+              </div>
+            </div>
+            <Link href="/leave" className="text-xs font-semibold text-emerald-700 hover:underline">
+              전체 내역 보기 →
+            </Link>
+          </div>
+          {leaveApprovals.length > 0 ? (
+            <LeaveApprovalList items={leaveApprovals} />
+          ) : (
+            <div className="px-6 py-4 text-sm text-slate-500">
+              승인 대기 중인 연차 신청이 없습니다.
+            </div>
           )}
         </section>
       )}

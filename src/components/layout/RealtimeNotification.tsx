@@ -22,6 +22,7 @@ function actionLabelFor(type: string | null, href?: string) {
   if (type === "ticket_revision_resolved") return "인입내역 보기";
   if (type === "ticket_revision_canceled") return "인입내역 보기";
   if (type === "supply_request") return "물품요청 보기";
+  if (type === "leave_request") return "연차 신청 보기";
   if (type === "own_lead") return "가맹접수 보기";
   return "알림 보기";
 }
@@ -69,15 +70,17 @@ export default function RealtimeNotification({ userId }: Props) {
             ? undefined
             : type === "supply_request"
               ? "/supply-requests"
-              : type === "own_lead"
-                ? "/franchise?channel=direct_sales"
-                : row.installation_id
-                  ? `/installs?id=${row.installation_id}`
-                  : row.franchise_application_id
-                    ? `/franchise?id=${row.franchise_application_id}`
-                    : row.ticket_id
-                      ? `/tickets/${row.ticket_id}`
-                      : "/notifications";
+              : type === "leave_request"
+                ? "/leave"
+                : type === "own_lead"
+                  ? "/franchise?channel=direct_sales"
+                  : row.installation_id
+                    ? `/installs?id=${row.installation_id}`
+                    : row.franchise_application_id
+                      ? `/franchise?id=${row.franchise_application_id}`
+                      : row.ticket_id
+                        ? `/tickets/${row.ticket_id}`
+                        : "/notifications";
         popups.push({
           title: row.title,
           body: row.body ?? undefined,

@@ -51,15 +51,17 @@ export default async function NotificationsPage({ searchParams }: Props) {
             href={
               n.type === "supply_request"
                 ? "/supply-requests"
-                : n.type === "own_lead"
-                  ? "/franchise?channel=direct_sales"
-                  : n.ticket_id
-                    ? `/tickets/${n.ticket_id}`
-                    : n.installation_id
-                      ? `/installs?id=${n.installation_id}`
-                      : n.franchise_application_id
-                        ? `/franchise?id=${n.franchise_application_id}`
-                        : "/notifications"
+                : n.type === "leave_request"
+                  ? "/leave"
+                  : n.type === "own_lead"
+                    ? "/franchise?channel=direct_sales"
+                    : n.ticket_id
+                      ? `/tickets/${n.ticket_id}`
+                      : n.installation_id
+                        ? `/installs?id=${n.installation_id}`
+                        : n.franchise_application_id
+                          ? `/franchise?id=${n.franchise_application_id}`
+                          : "/notifications"
             }
             title={n.title}
             body={n.body}
