@@ -173,7 +173,8 @@ function scheduleRows(row: LeaveRequest) {
         ? ["14:00", "18:00", false]
         : ["00:00", "23:59", true];
   return dates.map((date) => ({
-    title: `${row.requester_name ?? "직원"} ${row.leave_type}`,
+    // 캘린더가 일정 앞에 등록자 이름을 붙여 보여주므로 제목에는 종류만 둔다.
+    title: row.leave_type,
     category: "휴가",
     starts_at: `${date}T${startTime}:00+09:00`,
     ends_at: `${date}T${endTime}:00+09:00`,
