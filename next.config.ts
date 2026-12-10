@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // 사내 메일 첨부 발송(서버 액션). Vercel 요청 한도 4.5MB 안쪽으로 맞춘다. 기본값은 1MB
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
   outputFileTracingIncludes: {
     "/sign/*": [
