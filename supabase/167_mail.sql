@@ -78,7 +78,7 @@ CREATE POLICY "mail_accounts_select" ON mail_accounts
 DROP POLICY IF EXISTS "mail_messages_select" ON mail_messages;
 CREATE POLICY "mail_messages_select" ON mail_messages
   FOR SELECT TO authenticated USING (
-    EXISTS (SELECT 1 FROM mail_accounts a WHERE a.id = account_id AND a.profile_id = auth.uid())
+    EXISTS (SELECT 1 FROM mail_accounts a WHERE a.id = mail_messages.account_id AND a.profile_id = auth.uid())
   );
 
 DROP POLICY IF EXISTS "mail_attachments_select" ON mail_attachments;
@@ -86,7 +86,7 @@ CREATE POLICY "mail_attachments_select" ON mail_attachments
   FOR SELECT TO authenticated USING (
     EXISTS (
       SELECT 1 FROM mail_messages m JOIN mail_accounts a ON a.id = m.account_id
-      WHERE m.id = message_id AND a.profile_id = auth.uid()
+      WHERE m.id = mail_attachments.message_id AND a.profile_id = auth.uid()
     )
   );
 
