@@ -2,7 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createMailAccountAction, updateMailAccountAction } from "./actions";
+import {
+  createMailAccountAction,
+  deleteMailAccountAction,
+  updateMailAccountAction,
+} from "./actions";
 import { LOCAL_PART_RE, MAIL_DOMAIN, type MailAccount } from "./mail";
 
 export interface MailProfile {
@@ -145,12 +149,13 @@ export default function MailAccountsAdmin({
               <th className="px-3 py-2 font-medium">이름</th>
               <th className="px-3 py-2 font-medium">연결된 직원</th>
               <th className="px-3 py-2 font-medium">상태</th>
+              <th className="px-3 py-2 font-medium" />
             </tr>
           </thead>
           <tbody>
             {accounts.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-slate-400">
+                <td colSpan={5} className="px-3 py-8 text-center text-slate-400">
                   만든 메일 주소가 없습니다.
                 </td>
               </tr>
@@ -234,6 +239,24 @@ export default function MailAccountsAdmin({
                     title="누르면 사용/중지가 바뀝니다"
                   >
                     {a.active ? "사용" : "중지"}
+                  </button>
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          `${a.address} 주소를 삭제할까요?\n\n이 주소의 받은·보낸 메일과 첨부파일도 모두 영구 삭제되며 되돌릴 수 없습니다.\n메일만 잠시 막으려면 삭제 대신 '중지'를 누르세요.`,
+                        )
+                      )
+                        return;
+                      run(() => deleteMailAccountAction(a.id));
+                    }}
+                    className="rounded-md border border-red-200 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    삭제
                   </button>
                 </td>
               </tr>

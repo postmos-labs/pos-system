@@ -445,3 +445,48 @@ export async function updateMailAccountAction(
   revalidateMail();
   return { ok: true };
 }
+
+// 주소 삭제. 그 사서함의 메일·첨부 행은 FK CASCADE로 함께 지워진다.
+// 첨부 파일은 다른 사서함과 같은 파일을 쓸 수 있어(사내 여러 명에게 온 메일), 남은 참조가 없을 때만 지운다.
+export async function deleteMailAccountAction(id: string): Promise<Result> {
+  const m = await requireMaster();
+  if (!m.ok) return m;
+  const admin = createAdminClient();
+
+  const { data: msgs, error: msgErr } = await admin
+    .from("mail_messages")
+    .select("id")
+    .eq("account_id", id);
+  if (msgErr) return { ok: false, error: msgErr.message };
+  const msgIds = (msgs ?? []).map((r) => r.id as string);
+
+  let paths: string[] = [];
+  for (let i = 0; i < msgIds.length; i += 200) {
+    const { data } = await admin
+      .from("mail_attachments")
+      .select("storage_path")
+      .in("message_id", msgIds.slice(i, i + 200))
+      .not("storage_path", "is", null);
+    paths.push(...(data ?? []).map((r) => r.storage_path as string));
+  }
+  paths = [...new Set(paths)];
+
+  const { error } = await admin.from("mail_accounts").delete().eq("id", id);
+  if (error) return { ok: false, error: error.message };
+
+  if (paths.length) {
+    const { data: still } = await admin
+      .from("mail_attachments")
+      .select("storage_path")
+      .in("storage_path", paths);
+    const used = new Set((still ?? []).map((r) => r.storage_path as string));
+    const orphan = paths.filter((p) => !used.has(p));
+    if (orphan.length) {
+      const { error: rmErr } = await admin.storage.from("mail-attachments").remove(orphan);
+      if (rmErr) console.error("[mail] remove attachments", rmErr);
+    }
+  }
+
+  revalidateMail();
+  return { ok: true };
+}
