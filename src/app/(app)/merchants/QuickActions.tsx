@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Wrench, PackagePlus, FileEdit, ExternalLink } from "lucide-react";
+import LinkedHistoryButton from "./LinkedHistoryButton";
 
 function ActionButton({
   href,
@@ -59,6 +60,9 @@ export default function QuickActions({
           icon={ExternalLink}
           disabled={!franchiseApplicationId}
         />
+      </div>
+      <div className="mt-2">
+        <LinkedHistoryButton franchiseApplicationId={franchiseApplicationId} />
       </div>
     </section>
   );

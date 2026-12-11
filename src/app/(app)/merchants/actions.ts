@@ -408,3 +408,54 @@ export async function deleteMerchants(ids: string[]) {
   }
   return { error: null, deletedCount };
 }
+
+export interface LinkedHistorySource {
+  franchise: {
+    id: string;
+    business_name: string | null;
+    memo: string | null;
+    created_at: string;
+  } | null;
+  installs: {
+    id: string;
+    customer_name: string | null;
+    delivery_type: string | null;
+    created_at: string;
+    notes: string | null;
+  }[];
+}
+
+// 가맹점 360에서 가맹접수(franchise_applications.memo)·기술지원(installations.notes) 히스토리를
+// 탭 이동 없이 보기 위한 읽기 전용 조회. 로그인 사용자 권한(RLS) 그대로 읽는다.
+export async function getMerchantLinkedHistory(
+  franchiseApplicationId: string,
+): Promise<{ ok: true; data: LinkedHistorySource } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "로그인이 필요합니다." };
+  if (!franchiseApplicationId) return { ok: true, data: { franchise: null, installs: [] } };
+
+  const [appRes, instRes] = await Promise.all([
+    supabase
+      .from("franchise_applications")
+      .select("id,business_name,memo,created_at")
+      .eq("id", franchiseApplicationId)
+      .maybeSingle(),
+    supabase
+      .from("installations")
+      .select("id,customer_name,delivery_type,created_at,notes")
+      .eq("franchise_application_id", franchiseApplicationId)
+      .order("created_at", { ascending: true }),
+  ]);
+  if (appRes.error) return { ok: false, error: appRes.error.message };
+  if (instRes.error) return { ok: false, error: instRes.error.message };
+  return {
+    ok: true,
+    data: {
+      franchise: (appRes.data as LinkedHistorySource["franchise"]) ?? null,
+      installs: (instRes.data ?? []) as LinkedHistorySource["installs"],
+    },
+  };
+}
