@@ -1184,6 +1184,8 @@ export default function FranchiseClient({
   const [page, setPage] = useState(1);
   const { colWidths, startResize } = useColumnWidths(COL_WIDTHS_STORAGE_KEY, DEFAULT_WIDTHS);
   const [vanFilter, setVanFilter] = useState("");
+  // 인터넷 업체 필터. 인터넷관리와 연결된 건은 그쪽 구분, 아니면 접수의 인터넷 값으로 본다(목록 인터넷 칸·정렬과 같은 기준)
+  const [internetFilter, setInternetFilter] = useState("");
   const [vanGroupFilter, setVanGroupFilter] = useState<VanGroup | "">("");
   const [channelFilter, setChannelFilter] = useState(initialChannelFilter);
   const [caseTypeFilter, setCaseTypeFilter] = useState("");
@@ -1448,6 +1450,11 @@ export default function FranchiseClient({
         return false;
       if (vanGroupFilter && !inVanGroup(row.van_company, vanGroupFilter)) return false;
       if (
+        internetFilter &&
+        (localLinkedInternets[row.id]?.category || row.internet) !== internetFilter
+      )
+        return false;
+      if (
         vanFilter &&
         !row.van_company
           ?.split(",")
@@ -1485,6 +1492,8 @@ export default function FranchiseClient({
       missedCallFilter,
       vanFilter,
       vanGroupFilter,
+      internetFilter,
+      localLinkedInternets,
       memoSearch,
       dateFrom,
       dateTo,
@@ -1561,6 +1570,7 @@ export default function FranchiseClient({
     missedCallFilter,
     vanFilter,
     vanGroupFilter,
+    internetFilter,
     sortBy,
     tableView,
     activeKpi,
@@ -1615,6 +1625,7 @@ export default function FranchiseClient({
     setCaseTypeFilter("");
     setVanFilter("");
     setVanGroupFilter("");
+    setInternetFilter("");
     setDateFrom("");
     setDateTo("");
     setTableView("all");
@@ -1655,6 +1666,7 @@ export default function FranchiseClient({
     !missedCallFilter &&
     !vanFilter &&
     !vanGroupFilter &&
+    !internetFilter &&
     !dateFrom &&
     !dateTo &&
     tableView === "all" &&
@@ -3487,6 +3499,7 @@ export default function FranchiseClient({
         caseTypeFilter={caseTypeFilter}
         missedCallFilter={missedCallFilter}
         vanFilter={vanFilter}
+        internetFilter={internetFilter}
         vanGroupFilter={vanGroupFilter}
         vanGroupCounts={vanGroupCounts}
         dateFrom={dateFrom}
@@ -3519,6 +3532,7 @@ export default function FranchiseClient({
         onCaseTypeFilterChange={setCaseTypeFilter}
         onMissedCallFilterChange={setMissedCallFilter}
         onVanFilterChange={setVanFilter}
+        onInternetFilterChange={setInternetFilter}
         onVanGroupFilterChange={setVanGroupFilter}
         onDateFromChange={setDateFrom}
         onDateToChange={setDateTo}

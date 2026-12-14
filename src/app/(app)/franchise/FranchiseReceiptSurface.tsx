@@ -208,6 +208,7 @@ interface Props {
   caseTypeFilter: string;
   missedCallFilter: string;
   vanFilter: string;
+  internetFilter: string;
   vanGroupFilter: VanGroup | "";
   vanGroupCounts: { all: number; toss: number; kicc: number; nice: number };
   dateFrom: string;
@@ -232,6 +233,7 @@ interface Props {
   onCaseTypeFilterChange: (value: string) => void;
   onMissedCallFilterChange: (value: string) => void;
   onVanFilterChange: (value: string) => void;
+  onInternetFilterChange: (value: string) => void;
   onVanGroupFilterChange: (value: VanGroup | "") => void;
   onDateFromChange: (value: string) => void;
   onDateToChange: (value: string) => void;
@@ -905,17 +907,14 @@ export default function FranchiseReceiptSurface(props: Props) {
                 ]}
               />
             </div>
-            <div className="w-32" title="인터넷 필터 기능 추가 필요">
+            <div className="w-32">
               <AppSelect
                 aria-label="인터넷"
-                value="all"
-                onValueChange={() => {}}
-                disabled
+                value={props.internetFilter}
+                onValueChange={props.onInternetFilterChange}
                 options={[
-                  { value: "all", label: "인터넷 전체" },
-                  { value: "3S", label: "3S" },
-                  { value: "백메가", label: "백메가" },
-                  { value: "엑티브", label: "엑티브" },
+                  { value: "", label: "인터넷 전체" },
+                  ...INTERNET_PROVIDERS.map((p) => ({ value: p, label: p })),
                 ]}
               />
             </div>
