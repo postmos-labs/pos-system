@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -376,6 +376,108 @@ function columnSortIndicator(columnSort: ColumnSortState, key: ColumnSortKey) {
     <ChevronDownIcon className="text-primary size-3.5" />
   ) : (
     <ChevronUpIcon className="text-primary size-3.5" />
+  );
+}
+
+// 칸 제목 옆 필터 버튼 — 제목을 누르면 정렬, 옆 깔때기를 누르면 그 칸 값으로 거른다(CS 요청: 엑셀 필터처럼).
+// 위쪽 필터 줄의 상태·인터넷 드롭다운과 같은 값을 쓰므로 어느 쪽에서 골라도 함께 바뀐다.
+// 표가 overflow-x-auto 안에 있어 absolute 목록은 잘리므로 화면 기준(fixed)으로 띄운다.
+function HeaderFilterButton({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const open = pos !== null;
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setPos(null);
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      close();
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  const active = value !== "";
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={`${label} 필터`}
+        aria-expanded={open}
+        title={
+          active
+            ? `${label} 필터: ${options.find((o) => o.value === value)?.label ?? value}`
+            : `${label} 필터`
+        }
+        onClick={() => {
+          if (open) {
+            setPos(null);
+            return;
+          }
+          const rect = buttonRef.current?.getBoundingClientRect();
+          if (rect) setPos({ top: rect.bottom + 4, left: rect.left });
+        }}
+        className={`inline-flex size-5 items-center justify-center rounded transition-colors ${
+          active
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground/60 hover:bg-muted hover:text-foreground"
+        }`}
+      >
+        <ListFilterIcon className="size-3" />
+      </button>
+      {pos && (
+        <div
+          ref={panelRef}
+          role="menu"
+          style={{ top: pos.top, left: pos.left }}
+          className="border-border bg-card fixed z-50 max-h-80 min-w-36 overflow-y-auto rounded-lg border py-1 text-[12.5px] font-normal shadow-lg"
+        >
+          {options.map((option) => (
+            <button
+              key={option.value || "__all"}
+              type="button"
+              role="menuitemradio"
+              aria-checked={option.value === value}
+              onClick={() => {
+                onChange(option.value);
+                setPos(null);
+              }}
+              className="text-foreground hover:bg-muted flex w-full items-center gap-2 px-3 py-1.5 text-left"
+            >
+              <CheckIcon
+                className={`size-3.5 ${option.value === value ? "text-primary" : "invisible"}`}
+              />
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -1045,14 +1147,41 @@ export default function FranchiseReceiptSurface(props: Props) {
                     key={key}
                     className="text-muted-foreground px-2.5 py-2.5 text-left font-semibold whitespace-nowrap"
                   >
-                    <button
-                      type="button"
-                      onClick={() => props.onColumnSortChange(key)}
-                      className="hover:text-foreground inline-flex items-center gap-0.5"
-                    >
-                      {label}
-                      {columnSortIndicator(props.columnSort, key)}
-                    </button>
+                    <span className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => props.onColumnSortChange(key)}
+                        className="hover:text-foreground inline-flex items-center gap-0.5"
+                      >
+                        {label}
+                        {columnSortIndicator(props.columnSort, key)}
+                      </button>
+                      {key === "status" && (
+                        <HeaderFilterButton
+                          label="상태"
+                          value={props.statusFilter}
+                          onChange={props.onStatusFilterChange}
+                          options={[
+                            { value: "", label: "상태 전체" },
+                            ...STATUS_OPTIONS.map((status) => ({
+                              value: status,
+                              label: FRANCHISE_STATUS_LABEL[status],
+                            })),
+                          ]}
+                        />
+                      )}
+                      {key === "internet" && (
+                        <HeaderFilterButton
+                          label="인터넷"
+                          value={props.internetFilter}
+                          onChange={props.onInternetFilterChange}
+                          options={[
+                            { value: "", label: "인터넷 전체" },
+                            ...INTERNET_PROVIDERS.map((p) => ({ value: p, label: p })),
+                          ]}
+                        />
+                      )}
+                    </span>
                   </th>
                 ))}
                 {["비고", "메모"].map((label) => (
