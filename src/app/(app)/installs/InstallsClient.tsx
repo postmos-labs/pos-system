@@ -192,6 +192,8 @@ export interface Installation {
   scheduled_date?: string;
   scheduled_time?: string;
   open_date?: string | null;
+  /** 택배발송 목록 특이사항 — 표에서 바로 적는 한 줄 메모 (supabase/168). 비고(히스토리)와 별개 */
+  special_note?: string | null;
   tracking_number?: string;
   sort_order?: number | null;
   last_notify_status?: string;
@@ -289,6 +291,7 @@ const DEFAULT_WIDTHS: Record<string, number> = {
   delivery_type: 240,
   scheduled_date: 126,
   open_date: 116,
+  special_note: 200,
   phone: 120,
   tracking_number: 140,
   items: 160,
@@ -1929,7 +1932,8 @@ export default function InstallsClient({
       | "scheduled_time"
       | "open_date"
       | "tracking_number"
-      | "notes",
+      | "notes"
+      | "special_note",
     value: string,
   ) {
     if (field === "notes") return saveNotes(id, value);
@@ -1953,6 +1957,11 @@ export default function InstallsClient({
       delete patch.install_method;
     }
     if (error) {
+      // 168 마이그레이션 전에는 special_note 칸이 없다 — 원인 그대로 안내한다.
+      if (field === "special_note" && isMissingEquipmentColumnError(error)) {
+        toast.error("특이사항 칸이 아직 DB에 없습니다. 168번 SQL 실행 후 사용할 수 있습니다.");
+        return false;
+      }
       toast.error("수정 실패: " + error.message);
       return false;
     }
@@ -2302,7 +2311,12 @@ export default function InstallsClient({
         { key: "tracking_number", label: "송장번호" },
         ...MAIN_COLUMNS.slice(phoneColIndex + 1),
       ]
-    : [...MAIN_COLUMNS];
+    : deliveryOnly
+      ? // 택배발송 화면만 오픈일 옆에 특이사항 칸을 둔다(CS 요청)
+        MAIN_COLUMNS.flatMap((c) =>
+          c.key === "open_date" ? [c, { key: "special_note", label: "특이사항" }] : [c],
+        )
+      : [...MAIN_COLUMNS];
 
   const reorderInstalls = useCallback(
     (dragId: string, dropId: string) => {
@@ -3821,6 +3835,26 @@ export default function InstallsClient({
                           );
                         })()}
                       </td>
+                      {deliveryOnly && (
+                        <td
+                          className="px-2 py-2"
+                          title={inst.special_note || undefined}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {canEdit ? (
+                            <EditableInstallText
+                              value={inst.special_note ?? ""}
+                              onSave={(v) =>
+                                void saveInstallField(inst.id, "special_note", v.trim())
+                              }
+                            />
+                          ) : (
+                            <span className="block truncate text-xs text-slate-700">
+                              {inst.special_note || "-"}
+                            </span>
+                          )}
+                        </td>
+                      )}
                       <td
                         className="px-4 py-3 text-slate-700 whitespace-nowrap overflow-hidden text-ellipsis"
                         title={inst.customer_phone || undefined}
