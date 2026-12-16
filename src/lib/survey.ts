@@ -5,7 +5,11 @@ export const SURVEY_ITEM_KEYS = ["water_purifier", "baemin", "table_order", "kio
 export type SurveyItemKey = (typeof SURVEY_ITEM_KEYS)[number];
 
 export const SURVEY_ITEMS: Record<SurveyItemKey, { tag: string; title: string; short: string }> = {
-  water_purifier: { tag: "고정비 절감", title: "위약금 없는 반값 정수기", short: "정수기" },
+  water_purifier: {
+    tag: "고정비 절감",
+    title: "위약금 없는 반값 정수기 월 17,900원",
+    short: "정수기",
+  },
   baemin: { tag: "즉시 현금 혜택", title: "배민 접수만 해도 5만 원 지원", short: "배민" },
   table_order: {
     tag: "초특가 고효율",
