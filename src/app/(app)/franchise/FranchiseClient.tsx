@@ -2415,9 +2415,35 @@ export default function FranchiseClient({
     );
   }
 
-  function handleExcel() {
+  // 완료·취소된 지 오래된 건은 처음 목록에 없다. 끝난 상태로 거른 채 엑셀을 받으면 이전 건까지 붙여서 받는다.
+  async function handleExcel() {
+    const closedOnly =
+      tableView === "canceled" ||
+      ["card_done", "internet_done", "toss_review_done", "completed", "canceled"].includes(
+        statusFilter,
+      );
+    if (!closedOnly || archivedLoaded || (archivedSummary?.total ?? 0) === 0) {
+      downloadExcel(filteredRows);
+      return;
+    }
+    try {
+      const result = await loadArchivedFranchiseRows(mode === "large_franchise" ? true : "all");
+      if (result.error) throw new Error(result.error);
+      const term = search.trim().toLowerCase();
+      const ids = new Set(filteredRows.map((r) => r.id));
+      const extra = result.rows.filter(
+        (r) => !ids.has(r.id) && matchesFilters(r) && matchesSearchTerm(r, term),
+      );
+      downloadExcel([...filteredRows, ...extra]);
+    } catch {
+      toast.error("이전 건을 불러오지 못해 지금 목록만 받습니다.");
+      downloadExcel(filteredRows);
+    }
+  }
+
+  function downloadExcel(exportRows: FranchiseApplication[]) {
     import("xlsx").then((XLSX) => {
-      const data = filteredRows.map((r) => ({
+      const data = exportRows.map((r) => ({
         상호명: r.business_name ?? "",
         대표자: r.owner_name ?? "",
         연락처: r.phone ?? "",
@@ -2438,7 +2464,12 @@ export default function FranchiseClient({
       const ws = XLSX.utils.json_to_sheet(data);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, tableView === "canceled" ? "취소" : "가맹접수");
-      const suffix = tableView === "canceled" ? "취소" : "";
+      const suffix =
+        tableView === "canceled"
+          ? "취소"
+          : statusFilter
+            ? (FRANCHISE_STATUS_LABEL[statusFilter as FranchiseStatus] ?? statusFilter)
+            : "";
       const name = ["가맹접수", suffix, format(new Date(), "yyyyMMdd")].filter(Boolean).join("_");
       XLSX.writeFile(wb, `${name}.xlsx`);
     });
@@ -3557,7 +3588,7 @@ export default function FranchiseClient({
         onBulkAssign={() => setBulkAssignModal(true)}
         onBulkDelete={handleDelete}
         onBulkTransfer={() => setBulkTransferConfirmOpen(true)}
-        onExcelDownload={handleExcel}
+        onExcelDownload={() => void handleExcel()}
       />
 
       {showForm && (
